@@ -30,12 +30,60 @@
          "realm.rkt"
          "wrap-expression.rkt"
          "simple-pattern.rkt"
-         "srcloc.rkt")
+         "srcloc.rkt"
+         shrubbery/write)
 
-(provide (for-syntax parse-operator-definition-rhs
+(provide trace-rhombus-macro-result
+         (for-syntax parse-operator-definition-rhs
                      parse-operator-definitions-rhs
                      parse-transformer-definition-rhs
                      parse-transformer-definition-sequence-rhs))
+
+(define (trace-result->shrubbery v)
+  (define d (if (syntax? v) (syntax->datum v) v))
+  (cond
+    [(and (list? d) (pair? d) (eq? (car d) 'parsed) (>= (length d) 3))
+     (trace-result->shrubbery (caddr d))]
+    [(and (list? d) (pair? d) (eq? (car d) 'rhombus-expression) (>= (length d) 2))
+     (trace-result->shrubbery (cadr d))]
+    [(pair? d) (map trace-result->shrubbery d)]
+    [else d]))
+
+(define (trace-rhombus-macro-result who inputs thunk)
+  (define trace-setting (getenv "RHOMBUS_TRACE_MACROS"))
+  (define trace-names (and trace-setting (regexp-split #rx"[, ]+" trace-setting)))
+  (if (not (and trace-setting
+                (or (member trace-setting '("yes"))
+                    (member (format "~a" (syntax-e who)) trace-names))))
+      (thunk)
+      (let ([results (call-with-values thunk list)]
+            [out (current-error-port)])
+        (define (as-shrubbery v)
+          (define result-out (open-output-string))
+          (write-shrubbery (trace-result->shrubbery v)
+                           result-out
+                           #:pretty? #t
+                           #:prefer-multiline? #t)
+          (get-output-string result-out))
+        (fprintf out "\n[Rhombus macro: ~a] at ~a:~a:~a\n"
+                 (syntax-e who)
+                 (or (syntax-source who) "unknown source")
+                 (or (syntax-line who) "?")
+                 (or (syntax-column who) "?"))
+        (fprintf out "  Before:")
+        (for ([input (in-list inputs)])
+          (define input-str (as-shrubbery input))
+          (unless (string=? input-str "")
+            (fprintf out " ~a" input-str)))
+        (newline out)
+        (for ([result (in-list results)] [i (in-naturals)])
+          (define result-str (as-shrubbery result))
+          (fprintf out "After ~a:\n" (add1 i))
+          (if (string=? result-str "")
+              (fprintf out "<none remaining>\n")
+              (fprintf out "~a\n"
+                       (regexp-replace* #rx"\n" result-str "\n    "))))
+        (apply values results))))
 
 (begin-for-syntax
   (struct parsed (fixity name opts-stx order-name-stx prec-stx assc-stx parsed-right? extra-kw-args
@@ -204,13 +252,17 @@
                              #`((define all-id (make-all (list left self-id #,right-id)))
                                 (define-static-info-syntax all-id #:getter get-syntax-static-infos))
                              '())
-                      #,(adjust-result
-                         adjustments
-                         2
-                         (if (eq? kind 'rule)
-                             (convert-rule-template #'(tag rhs ...)
-                                                    (maybe-cons #'all-id (list #'left right-id #'self-id)))
-                             #'(rhombus-body-expression (tag rhs ...))))))]
+                      #,(trace-rhombus-result
+                         (adjust-result
+                          adjustments
+                          2
+                          (if (eq? kind 'rule)
+                              (convert-rule-template #'(tag rhs ...)
+                                                     (maybe-cons #'all-id (list #'left right-id #'self-id)))
+                              #'(rhombus-body-expression (tag rhs ...))))
+                         (list #'name)
+                         #'self-id
+                          #'(list left self-id right-id))))]
                [else
                 (macro-clause #'self-id #'all-id (list #'left)
                               #'tail-pattern
@@ -251,13 +303,17 @@
                              #`((define all-id (make-all (list self-id #,arg-id)))
                                 (define-static-info-syntax all-id #:getter get-syntax-static-infos))
                              '())
-                      #,(adjust-result
-                         adjustments
-                         2
-                         (if (eq? kind 'rule)
-                             (convert-rule-template #'(tag rhs ...)
-                                                    (maybe-cons #'all-id (list arg-id #'self-id)))
-                             #`(rhombus-body-expression (tag rhs ...))))))]
+                      #,(trace-rhombus-result
+                         (adjust-result
+                          adjustments
+                          2
+                          (if (eq? kind 'rule)
+                              (convert-rule-template #'(tag rhs ...)
+                                                     (maybe-cons #'all-id (list arg-id #'self-id)))
+                              #`(rhombus-body-expression (tag rhs ...))))
+                         (list #'name)
+                         #'self-id
+                         #`(list self-id #,arg-id))))]
                [else
                 (cond
                   [(eq? case-shape 'cond)
@@ -361,17 +417,22 @@
                       #`(lambda (#,@extra-args #,@(if prefix? '() (list #'left)) tail self extra-kw-id ...)
                           (define-static-info-syntax extra-kw-id #:getter get-extra-kw-static-infos)
                           ...
-                          #,(adjust-result
-                             adjustments
-                             2
-                             (cond
-                               [(eq? case-shape 'cond)
-                                #`(cond
-                                    #,@(map parsed-impl ps))]
-                               [else
-                                #`(syntax-parse (insert-multi-front-group self tail)
-                                    #:disable-colon-notation
-                                    #,@(map parsed-impl ps))]))))))])
+                          #,(trace-rhombus-result
+                             (adjust-result
+                              adjustments
+                              2
+                              (cond
+                                [(eq? case-shape 'cond)
+                                 #`(cond
+                                     #,@(map parsed-impl ps))]
+                                [else
+                                 #`(syntax-parse (insert-multi-front-group self tail)
+                                     #:disable-colon-notation
+                                     #,@(map parsed-impl ps))]))
+                             (list (parsed-name p))
+                             #'self
+                             #`(append (list #,@(if prefix? '() (list #'left)) self)
+                                       (syntax->list (unpack-tail tail #f #f))))))))])
        #,(parsed-name p))
      #,@(if prefix?
             '()
@@ -440,6 +501,17 @@
 (define-for-syntax (adjust-result adjustments arity b)
   (wrap-expression ((entry-point-adjustment-wrap-body adjustments) arity #`(parsed #:rhombus/expr #,b))))
 
+(define-for-syntax (trace-rhombus-result body macro-names who inputs)
+  (define trace-setting (getenv "RHOMBUS_TRACE_MACROS"))
+  (define trace-names (and trace-setting (regexp-split #rx"[, ]+" trace-setting)))
+  (define macro-name-strs (map (lambda (n) (format "~a" (syntax-e n))) macro-names))
+  (if (and trace-setting
+           (or (member trace-setting '("yes"))
+               (for/or ([macro-name-str (in-list macro-name-strs)])
+                 (member macro-name-str trace-names))))
+      #`(trace-rhombus-macro-result #,who #,inputs (lambda () #,body))
+      body))
+
 ;; ----------------------------------------
 
 (define-for-syntax (parse-transformer-definition-rhs pre-parseds self-ids all-ids extra-bindss
@@ -453,10 +525,16 @@
                                                      #:report-keywords [report-keywords #f])
   (define case-shape (select-transformer-case-shape pre-parseds extra-bindss))
   (define in-extra-ids (generate-temporaries (car extra-bindss)))
+  (define trace-names
+    (for/list ([pre-parsed (in-list pre-parseds)])
+      (syntax-parse pre-parsed
+        #:datum-literals (pre-parsed)
+        [(pre-parsed name . _) #'name])))
   (with-syntax ([((_ id . _) . _) pre-parseds])
     #`(#,make-transformer-id
        (let ([id (lambda (tail #,@tail-ids self #,@in-extra-ids)
-                   #,(cond
+                   #,(trace-rhombus-result
+                      (cond
                        [(eq? case-shape 'cond)
                         ;; shortcut for simple patterns
                         #`(cond
@@ -475,8 +553,7 @@
                                          (define-static-info-syntax #,self-id #:getter get-syntax-static-infos)
                                          #,@(maybe-bind-all all-id self-id #'make-all #'tail-pattern #'tail)
                                          #,@(maybe-bind-tail #'tail-pattern #'tail)
-                                         #,(wrap-for-tail
-                                            #`(rhombus-body-expression rhs)))]]))
+                                         #,(wrap-for-tail #`(rhombus-body-expression rhs)))]]))
                             #,@(if else-case
                                    #`([else #,else-case])
                                    null))]
@@ -515,11 +592,13 @@
                                          #,(wrap-extra
                                             #`(let* ([p-id id-ref] ...)
                                                 (let-syntaxes ([(s-id ...) sid-ref] ...)
-                                                  #,(wrap-for-tail
-                                                     #`(rhombus-body-expression rhs)))))])]))
+                                                  #,(wrap-for-tail #`(rhombus-body-expression rhs)))))])]))
                             #,@(if else-case
                                    #`([_ #,else-case])
-                                   null))]))])
+                                   null))])
+                      trace-names
+                      #'self
+                      #`(append (list self) (syntax->list (unpack-tail tail #f #f)))))])
          id)
        #,@(if report-keywords
               #`((quote #,(hash-keys
