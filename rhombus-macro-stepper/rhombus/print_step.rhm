@@ -1,0 +1,51 @@
+#lang rhombus
+
+import:
+  lib("racket/base.rkt") as rkt
+  lib("shrubbery/write.rkt") as shrubbery
+
+export print_step
+
+fun trace_result_to_shrubbery(value):
+  def datum:
+    if value is_a Syntax
+    | rkt.#{syntax->datum}(value)
+    | value
+  match datum
+  | PairList[#'parsed, _, inner, & _]:
+      trace_result_to_shrubbery(inner)
+  | PairList[#'#{rhombus-expression}, inner, & _]:
+      trace_result_to_shrubbery(inner)
+  | Pair(_, _):
+      rkt.map(trace_result_to_shrubbery, datum)
+  | ~else: datum
+
+fun as_shrubbery(value):
+  def out = rkt.#{open-output-string}()
+  shrubbery.#{write-shrubbery}(
+    trace_result_to_shrubbery(value), out,
+    ~#{pretty?}: #true, ~#{prefer-multiline?}: #true)
+  rkt.#{get-output-string}(out)
+
+fun print_step(who, inputs, results):
+  def out = rkt.#{current-error-port}()
+  rkt.fprintf(out, "\n[Rhombus macro: ~a] at ~a:~a:~a\n",
+              rkt.#{syntax-e}(who),
+              rkt.#{syntax-source}(who) || "unknown source",
+              rkt.#{syntax-line}(who) || "?",
+              rkt.#{syntax-column}(who) || "?")
+  rkt.fprintf(out, "  Before:")
+  for(input in inputs):
+    def text = as_shrubbery(input)
+    if text == ""
+    | rkt.void()
+    | rkt.fprintf(out, " ~a", text)
+  rkt.newline(out)
+
+  for (result in results, i in 1..):
+    def text = as_shrubbery(result)
+    rkt.fprintf(out, "After ~a:\n", i)
+    if text == ""
+    | rkt.fprintf(out, "<none remaining>\n")
+    | rkt.fprintf(out, "~a\n", rkt.#{regexp-replace*}("\n", text, "\n"))
+

@@ -32,24 +32,13 @@
          "wrap-expression.rkt"
          "simple-pattern.rkt"
          "srcloc.rkt"
-	 "../macro-stepper-hook.rkt"
-         shrubbery/write)
+	 "../macro-stepper-hook.rkt")
 
 (provide trace-rhombus-macro-result
          (for-syntax parse-operator-definition-rhs
                      parse-operator-definitions-rhs
                      parse-transformer-definition-rhs
                      parse-transformer-definition-sequence-rhs))
-
-(define (trace-result->shrubbery v)
-  (define d (if (syntax? v) (syntax->datum v) v))
-  (cond
-    [(and (list? d) (pair? d) (eq? (car d) 'parsed) (>= (length d) 3))
-     (trace-result->shrubbery (caddr d))]
-    [(and (list? d) (pair? d) (eq? (car d) 'rhombus-expression) (>= (length d) 2))
-     (trace-result->shrubbery (cadr d))]
-    [(pair? d) (map trace-result->shrubbery d)]
-    [else d]))
 
 (define (trace-rhombus-macro-result who inputs thunk)
   (define trace-setting (getenv "RHOMBUS_TRACE_MACROS"))
@@ -58,33 +47,7 @@
                 (or (member trace-setting '("yes"))
                     (member (format "~a" (syntax-e who)) trace-names))))
       (thunk)
-      (let ([results (call-with-values thunk list)]
-            [out (current-error-port)])
-        (define (as-shrubbery v)
-          (define result-out (open-output-string))
-          (write-shrubbery (trace-result->shrubbery v)
-                           result-out
-                           #:pretty? #t
-                           #:prefer-multiline? #t)
-          (get-output-string result-out))
-        (fprintf out "\n[Rhombus macro: ~a] at ~a:~a:~a\n"
-                 (syntax-e who)
-                 (or (syntax-source who) "unknown source")
-                 (or (syntax-line who) "?")
-                 (or (syntax-column who) "?"))
-        (fprintf out "  Before:")
-        (for ([input (in-list inputs)])
-          (define input-str (as-shrubbery input))
-          (unless (string=? input-str "")
-            (fprintf out " ~a" input-str)))
-        (newline out)
-        (for ([result (in-list results)] [i (in-naturals)])
-          (define result-str (as-shrubbery result))
-          (fprintf out "After ~a:\n" (add1 i))
-          (if (string=? result-str "")
-              (fprintf out "<none remaining>\n")
-              (fprintf out "~a\n"
-                       (regexp-replace* #rx"\n" result-str "\n    "))))
+      (let ([results (call-with-values thunk list)])
 	(emit_step who inputs results)
         (apply values results))))
 
