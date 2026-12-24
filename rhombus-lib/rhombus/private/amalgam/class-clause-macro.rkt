@@ -1,13 +1,16 @@
 #lang racket/base
+(begin (require "../cpp.rkt") (declare-unsafe-cross-phase-persistent))
 (require (for-syntax racket/base
                      syntax/parse/pre
                      enforest/proc-name
+                     "name-root.rkt"
                      "pack.rkt"
                      "macro-result.rkt"
                      (submod "class-meta.rkt" for-static-info)
                      (only-in "static-info.rkt"
                               get-empty-static-infos)
                      "syntax-wrap.rkt")
+         "space.rkt"
          "space-provide.rkt"
          "class+interface.rkt"
          "class-clause.rkt"
@@ -16,12 +19,23 @@
          "definition.rkt"
          "bounce-to-definition.rkt")
 
-(provide (for-space rhombus/namespace
+(provide (for-syntax
+          (for-space rhombus/namespace
+                     class_clause_meta))
+         (for-space rhombus/namespace
                     class_and_interface_clause))
 
 (define+provide-space class_clause rhombus/class_clause
   #:fields
   (macro))
+
+(begin-for-syntax
+  (define-name-root class_clause_meta
+    #:fields
+    (space)))
+
+(define-for-syntax space
+  (space-syntax rhombus/class_clause))
 
 (define-name-root class_and_interface_clause
   #:fields

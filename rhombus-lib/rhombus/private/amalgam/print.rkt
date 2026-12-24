@@ -1,5 +1,7 @@
 #lang racket/base
-(require (for-syntax racket/base ; for `default-pretty`
+(begin (require "../cpp.rkt") (declare-unsafe-cross-phase-persistent))
+(require (for-syntax (except-in racket/base println) ; differs at phase 0
+                     ; for `default-pretty`
                      )
          racket/symbol
          racket/keyword
@@ -193,7 +195,9 @@
              (write (path->bytes v) op))])
          (display ")" op))])]
     [(and (procedure? v)
-          (not (printer-ref v #f)))
+          (not (or (printer? v)
+                   (struct? v)
+                   (print-field-shapes? v))))
      (define kind (cond
                     [(continuation? v) "continuation"]
                     [(parameter? v) "context-parameter"]
@@ -312,7 +316,7 @@
   (cond
     [(hash-ref ht v #f)
      => (lambda (ref) ref)]
-    [(struct-type? v)  ; check early no property-based predicate accidenatlly applies
+    [(struct-type? v)  ; check early no property-based predicate accidentally applies
      (default-print v mode ht)]
     [(printer-ref v #f)
      => (lambda (printer)
@@ -440,27 +444,28 @@
       #:when (mutable-set? v)
       v
       (lambda ()
+        (define ht (set-ht* v))
         (define elems (for/list ([v (in-list (set->list v #t))])
                         (print v)))
         (pretty-listlike
          (pretty-text (cond
                         [(mutable-set? v)
                          (string-append
-                          (if (hash-weak? (set-ht v))
+                          (if (hash-weak? ht)
                               "Weak"
                               "")
                           (cond
-                            [(hash-eq? (set-ht v)) "MutableSet.by(===){"]
-                            [(custom-map-ref (set-ht v) #f)
+                            [(hash-eq? ht) "MutableSet.by(===){"]
+                            [(custom-map-ref ht #f)
                              => (lambda (cm) (format "MutableSet.by(~a){" (custom-map-name cm)))]
-                            [(hash-equal? (set-ht v)) "MutableSet.by(is_now){"]
-                            [(hash-eqv? (set-ht v)) "MutableSet.by(is_same_number_or_object){"]
+                            [(hash-equal? ht) "MutableSet.by(is_now){"]
+                            [(hash-eqv? ht) "MutableSet.by(is_same_number_or_object){"]
                             [else "MutableSet{"]))]
-                        [(hash-eq? (set-ht v)) "Set.by(===){"]
-                        [(custom-map-ref (set-ht v) #f)
+                        [(hash-eq? ht) "Set.by(===){"]
+                        [(custom-map-ref ht #f)
                          => (lambda (cm) (format "Set.by(~a){" (custom-map-name cm)))]
-                        [(hash-equal? (set-ht v)) "Set.by(is_now){"]
-                        [(hash-eqv? (set-ht v)) "Set.by(is_same_number_or_object){"]
+                        [(hash-equal? ht) "Set.by(is_now){"]
+                        [(hash-eqv? ht) "Set.by(is_same_number_or_object){"]
                         [(null? elems) "Set{"]
                         [else "{"]))
          elems

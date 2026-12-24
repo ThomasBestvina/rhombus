@@ -1,4 +1,5 @@
 #lang racket/base
+(begin (require "../cpp.rkt") (declare-unsafe-cross-phase-persistent))
 (require (for-syntax racket/base
                      racket/syntax
                      syntax/parse/pre
@@ -95,7 +96,7 @@
            immutable-hash?))
 
 (module+ for-key-comp
-  (provide equal-always-hash?
+  (provide immutable-equal-always-hash?
            Map-build Map-pair-build list->map
            mutable-equal-always-hash?
            MutableMap-build
@@ -106,7 +107,7 @@
                       MutableMap-build
                       WeakMutableMap-build)
 
-           object-hash?
+           immutable-object-hash?
            ObjectMap-build ObjectMap-pair-build list->object-map
            mutable-object-hash?
            MutableObjectMap-build
@@ -117,7 +118,7 @@
                       MutableObjectMap-build
                       WeakMutableObjectMap-build)
 
-           now-hash?
+           immutable-now-hash?
            NowMap-build NowMap-pair-build list->now-map
            mutable-now-hash?
            MutableNowMap-build
@@ -128,7 +129,7 @@
                       MutableNowMap-build
                       WeakMutableNowMap-build)
 
-           number-or-object-hash?
+           immutable-number-or-object-hash?
            NumberOrObjectMap-build NumberOrObjectMap-pair-build list->number-or-object-map
            mutable-number-or-object-hash?
            MutableNumberOrObjectMap-build
@@ -244,19 +245,21 @@
 (define NowMap-build hash)
 (define NumberOrObjectMap-build hasheqv)
 
-(define (equal-always-hash? v) (and (immutable-hash? v) (hash-equal-always? v)))
-(define (object-hash? v) (and (immutable-hash? v) (hash-eq? v)))
-(define (now-hash? v) (and (immutable-hash? v) (and (not (custom-map-ref v #f)) (hash-equal? v))))
-(define (number-or-object-hash? v) (and (immutable-hash? v) (hash-eqv? v)))
+(define (hash-equal*? v) (and (not (custom-map-ref v #f)) (hash-equal? v)))
+
+(define (immutable-equal-always-hash? v) (and (immutable-hash? v) (hash-equal-always? v)))
+(define (immutable-object-hash? v) (and (immutable-hash? v) (hash-eq? v)))
+(define (immutable-now-hash? v) (and (immutable-hash? v) (hash-equal*? v)))
+(define (immutable-number-or-object-hash? v) (and (immutable-hash? v) (hash-eqv? v)))
 
 (define (mutable-equal-always-hash? v) (and (mutable-hash? v) (hash-equal-always? v)))
 (define (mutable-object-hash? v) (and (mutable-hash? v) (hash-eq? v)))
-(define (mutable-now-hash? v) (and (mutable-hash? v) (and (not (custom-map-ref v #f)) (hash-equal? v))))
+(define (mutable-now-hash? v) (and (mutable-hash? v) (hash-equal*? v)))
 (define (mutable-number-or-object-hash? v) (and (mutable-hash? v) (hash-eqv? v)))
 
 (define (weak-mutable-equal-always-hash? v) (and (mutable-hash? v) (hash-ephemeron? v) (hash-equal-always? v)))
 (define (weak-mutable-object-hash? v) (and (mutable-hash? v) (hash-ephemeron? v) (hash-eq? v)))
-(define (weak-mutable-now-hash? v) (and (mutable-hash? v) (hash-ephemeron? v) (and (not (custom-map-ref v #f)) (hash-equal? v))))
+(define (weak-mutable-now-hash? v) (and (mutable-hash? v) (hash-ephemeron? v) (hash-equal*? v)))
 (define (weak-mutable-number-or-object-hash? v) (and (mutable-hash? v) (hash-ephemeron? v) (hash-eqv? v)))
 
 (define Map-pair-build
@@ -601,10 +604,10 @@
      #'(let-values ([(k v) e])
          (hash-set ht-id k v))]))
 
-(define (ephemeron-mutable-hash? m)
-  (and (hash? m) (hash-ephemeron? m)))
+(define (weak-mutable-hash? m)
+  (and (mutable-hash? m) (hash-ephemeron? m)))
 
-(define-annotation-syntax WeakMutableMap (identifier-annotation ephemeron-mutable-hash? #,(get-weak-mutable-map-static-infos)))
+(define-annotation-syntax WeakMutableMap (identifier-annotation weak-mutable-hash? #,(get-weak-mutable-map-static-infos)))
 (define-annotation-syntax ReadableMap (identifier-annotation hash? #,(get-readable-map-static-infos)))
 
 (define-syntax (no-of-static-infos data static-infoss)
@@ -649,7 +652,7 @@
             [k-str k-annot-str]
             [v-cvt #,(cadr build-convert-stxs)]
             [v-str v-annot-str])
-        (impersonate-hash ht
+        (impersonate-hash #,arg-id
                           ;; ref
                           (lambda (ht k)
                             (values (convert-map-key k k-cvt k-str)

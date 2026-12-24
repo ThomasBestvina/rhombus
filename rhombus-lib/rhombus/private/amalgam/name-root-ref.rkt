@@ -1,4 +1,5 @@
 #lang racket/base
+(begin (require "../cpp.rkt") (declare-unsafe-cross-phase-persistent))
 (require (for-syntax racket/base
                      syntax/parse/pre
                      racket/symbol
@@ -8,6 +9,7 @@
                      shrubbery/print
                      "srcloc.rkt"
                      "id-binding.rkt"
+                     "extension-rename-transformer.rkt"
                      "origin.rkt")
          "name-root-space.rkt")
 
@@ -16,6 +18,7 @@
 (provide (for-syntax name-root-ref
                      name-root-ref/maybe
                      name-root-ref/or-expr
+                     name-root-ref/no-resolve
                      make-name-root-ref
                      import-root-ref
                      extensible-name-root
@@ -51,7 +54,8 @@
                                        #:binding-extension-combine [binding-extension-combine (lambda (prefix prefixes dots field-id id) id)]
                                        #:dot-name-construction [dot-name-construction (lambda (names id) id)]
                                        #:quiet-fail? [quiet-fail? #f]
-                                       #:fallback-to-expr? [fallback-to-expr? #f])
+                                       #:fallback-to-expr? [fallback-to-expr? #f]
+                                       #:resolve-alias-target? [resolve-alias-target? #t])
   (lambda (v)
     (define (make self-id get)
       (enforest:name-root
@@ -166,7 +170,18 @@
                 (non-portal-ref form-id field-id tail)]
                [else
                 (define id (get-id in-space #f #f))
-                (values id tail)]))
+                (values (if (and resolve-alias-target?
+                                 id)
+                            ;; For an `extension-rename-transformer` that is created for an alias,
+                            ;; we directly resolve to the transitive target.  This way, we can
+                            ;; skip the `prop:rename-transformer` to avoid 'not-free-identifier=?
+                            (let loop ([prev-target id])
+                              (define target (extension-rename-transformer-alias-target prev-target))
+                              (if target
+                                  (loop (syntax-local-introduce target))
+                                  prev-target))
+                            id)
+                        tail)]))
            (syntax-parse stxes
              #:datum-literals (op parens group |.|)
              [(form-id (op |.|) field:identifier . tail)
@@ -190,6 +205,8 @@
 (define-for-syntax name-root-ref (make-name-root-ref))
 (define-for-syntax name-root-ref/maybe (make-name-root-ref #:quiet-fail? #t))
 (define-for-syntax name-root-ref/or-expr (make-name-root-ref #:fallback-to-expr? #t))
+(define-for-syntax name-root-ref/no-resolve (make-name-root-ref #:quiet-fail? #t
+                                                                #:resolve-alias-target? #f))
 
 (define-for-syntax (portal-syntax->lookup portal-stx make [phase 'default])
   (syntax-parse portal-stx

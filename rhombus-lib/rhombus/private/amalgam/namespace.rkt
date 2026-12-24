@@ -1,4 +1,5 @@
 #lang racket/base
+(begin (require "../cpp.rkt") (declare-unsafe-cross-phase-persistent))
 (require (for-syntax racket/base
                      syntax/parse/pre
                      racket/symbol
@@ -15,7 +16,6 @@
          "name-root.rkt"
          "name-root-space.rkt"
          "name-root-ref.rkt"
-         "parens.rkt"
          "export-check.rkt"
          "name-prefix.rkt"
          "alias-define.rkt")
@@ -98,7 +98,8 @@
                           (build-alias-definitions stx
                                                    (list id)
                                                    new-id (in-name-root-space (datum->syntax #f full-extends))
-                                                   only-spaces except-spaces)]
+                                                   only-spaces except-spaces
+                                                   #:alias? #f)]
                          [(#:only space ...)
                           (loop #'() id (syntax->datum #'(space ...)) except-spaces)]
                          [(#:except space ...)
@@ -233,7 +234,7 @@
            (define ids (syntax->list #'(id ...)))
            (define out-id (or use-out-id (car (reverse ids))))
            (for/fold ([ht ht]) ([space-sym (in-list (if spaces
-                                                        spaces
+                                                        (hash-keys spaces)
                                                         (cons #f (syntax-local-module-interned-scope-symbols))))]
                                 #:when (use-space? space-sym spaces-mode spaces))
              (define id (dotted-binding-id ids space-sym))
