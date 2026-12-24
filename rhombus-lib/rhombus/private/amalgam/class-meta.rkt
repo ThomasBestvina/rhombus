@@ -1,4 +1,5 @@
 #lang racket/base
+(begin (require "../cpp.rkt") (declare-unsafe-cross-phase-persistent))
 (require (for-syntax racket/base)
          syntax/parse/pre
          enforest/syntax-local
@@ -13,7 +14,10 @@
                    method-shape-extract))
          "call-result-key.rkt"
          "realm.rkt"
-         "pack.rkt")
+         "pack.rkt"
+         (for-template
+          (only-in "space.rkt"
+                   space-syntax)))
 
 (provide (for-space rhombus/namespace
                     class_meta))
@@ -26,8 +30,12 @@
 
 (define-name-root class_meta
   #:fields
-  (Info
+  (space
+   Info
    [describe class_meta.describe]))
+
+(define space
+  (space-syntax rhombus/class))
 
 (define/method (class_meta.Info.lookup info key)
   (lookup who info key))

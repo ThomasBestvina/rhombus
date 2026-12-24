@@ -1,7 +1,9 @@
 #lang racket/base
+(begin (require "../cpp.rkt") (declare-unsafe-cross-phase-persistent))
 (require (for-syntax racket/base
                      racket/symbol
                      syntax/parse/pre
+                     "name-root.rkt"
                      "expose.rkt"
                      "srcloc.rkt")
          racket/symbol
@@ -13,7 +15,6 @@
                   information-about-bindings)
          enforest/transformer
          enforest/proc-name
-         "name-path-op.rkt"
          "srcloc.rkt"
          (for-template "enforest.rkt"
                        "name-root-ref.rkt")
@@ -23,7 +24,6 @@
          (submod "syntax-class-primitive.rkt" for-syntax-class)
          (submod "syntax-class-primitive.rkt" for-syntax-class-syntax)
          (submod "syntax-object.rkt" for-quasiquote)
-         (for-syntax racket/base)
          "name-root.rkt"
          "name-start-syntax-class.rkt"
          "space.rkt"
@@ -45,16 +45,25 @@
          "lookup-space.rkt"
          "group.rkt")
 
-(provide enforest-meta
+(provide (for-syntax
+          (for-space rhombus/namespace
+                     space_meta_clause_meta))
+         enforest-meta
          transform-meta
-         (for-space rhombus/space
-                    space_meta_clause)
          (for-space rhombus/annot
                     SpaceMeta))
 
 (define+provide-space space_meta_clause rhombus/space_meta_clause
   #:fields
   ())
+
+(begin-for-syntax
+  (define-name-root space_meta_clause_meta
+    #:fields
+    (space)))
+
+(define-for-syntax space
+  (space-syntax rhombus/space_meta_clause))
 
 (define-syntax (enforest-meta stx)
   (syntax-parse stx

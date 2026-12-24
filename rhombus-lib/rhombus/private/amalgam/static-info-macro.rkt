@@ -1,4 +1,5 @@
 #lang racket/base
+(begin (require "../cpp.rkt") (declare-unsafe-cross-phase-persistent))
 (require (for-syntax racket/base
                      racket/treelist
                      syntax/parse/pre
@@ -27,6 +28,7 @@
                      (submod "map.rkt" for-info)
                      "number.rkt"
                      (for-syntax racket/base))
+         "space.rkt"
          "space-provide.rkt"
          "definition.rkt"
          "name-root-ref.rkt"
@@ -63,7 +65,8 @@
 (begin-for-syntax
   (define-name-root statinfo_meta
     #:fields
-    ([pack statinfo_meta.pack]
+    (space
+     [pack statinfo_meta.pack]
      [unpack statinfo_meta.unpack]
      [pack_group statinfo_meta.pack_group]
      [unpack_group statinfo_meta.unpack_group]
@@ -104,6 +107,9 @@
      values_key
      indirect_key
      never_key)))
+
+(define-for-syntax space
+  (space-syntax rhombus/statinfo))
 
 (define-for-syntax (make-static-info-macro-macro in-space convert-id)
   (definition-transformer

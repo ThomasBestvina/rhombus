@@ -1,8 +1,10 @@
 #lang racket/base
+(begin (require "../cpp.rkt") (declare-unsafe-cross-phase-persistent))
 (require (for-syntax racket/base
                      syntax/parse/pre
-                     enforest/name-parse)
+                     "name-root.rkt")
          racket/mutability
+         "space.rkt"
          "space-provide.rkt"
          "definition.rkt"
          (submod "define-arity.rkt" for-info)
@@ -17,9 +19,11 @@
          "function-arity-key.rkt"
          "annotation-failure.rkt"
          "parse.rkt"
-         "key-comp-property.rkt"
-         "dotted-sequence-parse.rkt"
-         "../version-case.rkt")
+         "dotted-sequence-parse.rkt")
+
+(provide (for-syntax
+          (for-space rhombus/namespace
+                     key_comp_meta)))
 
 (module+ for-key-comp
   (provide (for-syntax build-key-comp)))
@@ -27,6 +31,14 @@
 (define+provide-space key_comp rhombus/key_comp
   #:fields
   (def))
+
+(begin-for-syntax
+  (define-name-root key_comp_meta
+    #:fields
+    (space)))
+
+(define-for-syntax space
+  (space-syntax rhombus/key_comp))
 
 (define-defn-syntax def
   (definition-transformer
@@ -103,6 +115,8 @@
                                                                    (format "WeakMutableSet.by(~s)" (syntax-e #'name))))])
       #`(;; See "key-comp-runtime.rkt" for wrapper content
          (define empty-x-map (wrap #hash()))
+         (define (immutable-x-map? v)
+           (and (immutable-hash? v) (x-map? v)))
          (define (x-map-build . args)
            (build-map 'x-map-build empty-x-map (args->pairs 'x-map-build args)))
          (define (x-map-pair-build . pairs)
@@ -126,7 +140,7 @@
          (define-static-info-syntax x-mutable-map-build #:getter mutable-map*-getter)
          (define-static-info-syntax x-weak-mutable-map-build #:getter mutable-map*-getter)
          (define (immutable-x-set? v)
-           (and (set? v) (immutable-hash? (set-ht v)) (x-map? (set-ht v))))
+           (and (set? v) (let ([ht (set-ht* v)]) (and (immutable-hash? ht) (x-map? ht)))))
          (define (x-set-build . args)
            (list->x-set args))
          (define-syntax for/x-set (make-set-for #'list->x-set))
@@ -135,12 +149,12 @@
          (define-static-info-syntax x-set-build #:getter set*-getter)
          (define-static-info-syntax list->x-set #:getter set1-getter)
          (define (mutable-x-set? v)
-           (and (set? v) (mutable-hash? (set-ht v)) (x-map? (set-ht v))))
+           (and (set? v) (let ([ht (set-ht* v)]) (and (mutable-hash? ht) (x-map? ht)))))
          (define (x-mutable-set-build . args)
            (define ht (wrap (make-hash)))
            (build-mutable-set 'x-mutable-set-build ht args))
          (define (weak-mutable-x-set? v)
-           (and (set? v) (mutable-hash? (set-ht v)) (hash-weak? (set-ht v)) (x-map? (set-ht v))))
+           (and (set? v) (let ([ht (set-ht* v)]) (and (mutable-hash? ht) (hash-weak? ht) (x-map? ht)))))
          (define (x-weak-mutable-set-build . args)
            (define ht (wrap (make-weak-hash)))
            (build-mutable-set 'x-weak-mutable-set-build ht args))
@@ -150,7 +164,8 @@
             'rhombus/key_comp #'name #'name-extends
             #`(key-comp-maker
                (lambda ()
-                 (key-comp 'name #'x-map?
+                 (key-comp 'name
+                           #'immutable-x-map?
                            #'x-map-build #'x-map-pair-build #'for/x-map
                            #'mutable-x-map? #'x-mutable-map-build
                            #'weak-mutable-x-map? #'x-weak-mutable-map-build
