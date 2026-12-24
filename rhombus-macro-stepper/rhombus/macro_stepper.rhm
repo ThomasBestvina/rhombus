@@ -1,7 +1,10 @@
 #lang rhombus
 
-import lib("rhombus/private/macro-stepper-hook.rkt") open
-export stepper_message
+import:
+    lib("racket/base.rkt") as rkt
+    lib("rhombus/private/macro-stepper-hook.rkt") open
+
+export stepper_message make_collector Step
 
 class Step(name, inputs, results, children)
 class Frame(name, inputs, children)
@@ -24,7 +27,7 @@ fun make_collector():
             open_frames := []
         | [Frame(parent_name, parent_inputs, siblings), & ancestors]:
             open_frames := [Frame(parent_name, parent_inputs, siblings ++ [step]), & ancestors]
-    | []: error("leave called with matching enter")
+    | []: error("leave called without matching enter")
   values(enter, leave, fun(): roots)
 
 fun shape(step):
@@ -50,6 +53,7 @@ module test:
       shape(root)
 
   check tree_shape ~is [[#'outer, [[#'first, []], [#'second, []]]], [#'later, []]]
+
 
 fun stepper_message():
   "make sure stepper is loaded"

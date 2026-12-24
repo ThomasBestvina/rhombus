@@ -47,9 +47,16 @@
                 (or (member trace-setting '("yes"))
                     (member (format "~a" (syntax-e who)) trace-names))))
       (thunk)
-      (let ([results (call-with-values thunk list)])
+      (let* ([wrap-step (current_step_wrapper)]
+	     [results
+	      (call-with-values
+	       (lambda ()
+		 (if wrap-step
+		     (wrap-step who inputs thunk)
+		     (thunk)))
+	       list)])
 	(emit_step who inputs results)
-        (apply values results))))
+	(apply values results))))
 
 (begin-for-syntax
   (struct parsed (fixity name opts-stx order-name-stx prec-stx assc-stx parsed-right? extra-kw-args
