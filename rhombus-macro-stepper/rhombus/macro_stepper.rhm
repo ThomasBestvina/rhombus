@@ -3,6 +3,54 @@
 import lib("rhombus/private/macro-stepper-hook.rkt") open
 export stepper_message
 
+class Step(name, inputs, results, children)
+class Frame(name, inputs, children)
+
+fun make_collector():
+  def mutable open_frames = []
+  def mutable roots = []
+
+
+  fun enter(name, inputs):
+    open_frames := [Frame(name, inputs, []), & open_frames]
+
+  fun leave(results):
+    match open_frames
+    | [Frame(name, inputs, children), & rest]:
+        def step = Step(name, inputs, results, children)
+        match rest
+        | []:
+            roots := roots ++ [step]
+            open_frames := []
+        | [Frame(parent_name, parent_inputs, siblings), & ancestors]:
+            open_frames := [Frame(parent_name, parent_inputs, siblings ++ [step]), & ancestors]
+    | []: error("leave called with matching enter")
+  values(enter, leave, fun(): roots)
+
+fun shape(step):
+  [step.name,
+   (for List (child in step.children):
+      shape(child))]
+
+module test:
+  def (enter, leave, get_roots) = make_collector()
+
+  enter(#'outer, ["outer(3)"])
+  enter(#'first, ["first(3)"])
+  leave(["3+3"])
+  enter(#'second, ["second(3)"])
+  leave(["3 * 3"])
+  leave(["15"])
+
+  enter(#'later, [])
+  leave(["0"])
+
+  def tree_shape:
+    for List(root in get_roots()):
+      shape(root)
+
+  check tree_shape ~is [[#'outer, [[#'first, []], [#'second, []]]], [#'later, []]]
+
 fun stepper_message():
   "make sure stepper is loaded"
 
