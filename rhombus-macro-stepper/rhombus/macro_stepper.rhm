@@ -1,0 +1,15 @@
+#lang rhombus
+
+import "hook.rkt" open
+export stepper_message
+
+fun stepper_message():
+  "make sure stepper is loaded"
+
+fun print_step(before, after):
+  println(before ++ " -> " ++ after)
+
+parameterize { current_step_receiver: print_step }:
+  emit_step("somefun(3)", "3 + 3")
+
+emit_step("somefun(4)", "4 + 4")
