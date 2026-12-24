@@ -32,6 +32,7 @@
          "wrap-expression.rkt"
          "simple-pattern.rkt"
          "srcloc.rkt"
+	 "../macro-stepper-hook.rkt"
          shrubbery/write)
 
 (provide trace-rhombus-macro-result
@@ -84,6 +85,7 @@
               (fprintf out "<none remaining>\n")
               (fprintf out "~a\n"
                        (regexp-replace* #rx"\n" result-str "\n    "))))
+	(emit_step who inputs results)
         (apply values results))))
 
 (begin-for-syntax

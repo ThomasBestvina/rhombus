@@ -1,15 +1,29 @@
 #lang rhombus
 
-import "hook.rkt" open
+import lib("rhombus/private/macro-stepper-hook.rkt") open
 export stepper_message
 
 fun stepper_message():
   "make sure stepper is loaded"
 
-fun print_step(before, after):
+fun print_step(who, before, after):
   println(before ++ " -> " ++ after)
 
 parameterize { current_step_receiver: print_step }:
-  emit_step("somefun(3)", "3 + 3")
+  emit_step("somefun","somefun(3)", "3 + 3")
 
-emit_step("somefun(4)", "4 + 4")
+emit_step("somefun","somefun(4)", "4 + 4")
+
+module test:
+  def mutable seen = []
+
+  fun record_step(who, inputs, results):
+    seen := seen ++ [[who, inputs, results]]
+
+
+  parameterize { current_step_receiver: record_step }:
+    emit_step("somefun", ["somefun(3)"], ["3 + 3"])
+
+  emit_step("somefun", ["somefun(4)"], ["4 + 4"])
+
+  check seen ~is [["somefun", ["somefun(3)"], ["3 + 3"]]]

@@ -3,7 +3,9 @@
 
 (define current_step_receiver (make-parameter #f))
 
-(define (emit_step before after)
+(define (emit_step who inputs results)
   (define receiver (current_step_receiver))
   (when receiver
-    (receiver before after)))
+    (receiver who inputs results)))
+
+
