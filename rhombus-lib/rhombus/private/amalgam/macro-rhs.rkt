@@ -238,7 +238,7 @@
                               #'(rhombus-body-expression (tag rhs ...))))
                          (list #'name)
                          #'self-id
-                          #'(list left self-id right-id))))]
+                          #`(list left self-id #,right-id))))]
                [else
                 (macro-clause #'self-id #'all-id (list #'left)
                               #'tail-pattern
