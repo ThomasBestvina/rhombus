@@ -41,23 +41,26 @@
                      parse-transformer-definition-sequence-rhs))
 
 (define (trace-rhombus-macro-result who inputs thunk)
+  (define wrap-step (current_step_wrapper))
   (define trace-setting (getenv "RHOMBUS_TRACE_MACROS"))
   (define trace-names (and trace-setting (regexp-split #rx"[, ]+" trace-setting)))
-  (if (not (and trace-setting
-                (or (member trace-setting '("yes"))
-                    (member (format "~a" (syntax-e who)) trace-names))))
-      (thunk)
-      (let* ([wrap-step (current_step_wrapper)]
-	     [results
-	      (call-with-values
-	       (lambda ()
-		 (if wrap-step
-		     (wrap-step who inputs thunk)
-		     (thunk)))
-	       list)])
+  (define trace-enabled?
+    (or wrap-step
+	(and trace-setting
+	     (or (equal? trace-setting "yes")
+		 (member (format "~a" (syntax-e who)) trace-names)))))
+  (if trace-enabled?
+      (let ([results (call-with-values
+		      (lambda ()
+			(if wrap-step
+			    (wrap-step who inputs thunk)
+			    (thunk)))
+		      list)])
 	(emit_step who inputs results)
-	(apply values results))))
-
+	(apply values results))
+      (thunk)))
+  
+  
 (begin-for-syntax
   (struct parsed (fixity name opts-stx order-name-stx prec-stx assc-stx parsed-right? extra-kw-args
                          ;; implementation is function stx if `parsed-right?`,
@@ -474,16 +477,8 @@
 (define-for-syntax (adjust-result adjustments arity b)
   (wrap-expression ((entry-point-adjustment-wrap-body adjustments) arity #`(parsed #:rhombus/expr #,b))))
 
-(define-for-syntax (trace-rhombus-result body macro-names who inputs)
-  (define trace-setting (getenv "RHOMBUS_TRACE_MACROS"))
-  (define trace-names (and trace-setting (regexp-split #rx"[, ]+" trace-setting)))
-  (define macro-name-strs (map (lambda (n) (format "~a" (syntax-e n))) macro-names))
-  (if (and trace-setting
-           (or (member trace-setting '("yes"))
-               (for/or ([macro-name-str (in-list macro-name-strs)])
-                 (member macro-name-str trace-names))))
-      #`(trace-rhombus-macro-result #,who #,inputs (lambda () #,body))
-      body))
+(define-for-syntax (trace-rhombus-result body macro- who inputs)
+  #`(trace-rhombus-macro-result #,who #,inputs (lambda () #,body)))
 
 ;; ----------------------------------------
 

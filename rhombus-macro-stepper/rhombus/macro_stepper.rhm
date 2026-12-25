@@ -58,7 +58,7 @@ module test:
 fun stepper_message():
   "make sure stepper is loaded"
 
-fun print_step(who, before, after):
+fun print_step(who, before, after): 
   println(before ++ " -> " ++ after)
 
 parameterize { current_step_receiver: print_step }:
