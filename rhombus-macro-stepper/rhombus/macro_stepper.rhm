@@ -65,6 +65,19 @@ fun shape(step):
       shape(child))]
 
 module test:
+  import:
+    rhombus/runtime_path
+    meta: rhombus open
+  
+  runtime_path.def ointest: "tests/outer_inner.rhm"
+  def roots = step_file(ointest)
+  def actual:
+    for List (root in roots):
+      shape(root)
+
+  check actual ~is [[#'outer, []], [#'inner, []], [#'inner, []]]
+
+module test:
   def (enter, leave, get_roots) = make_collector()
 
   enter(#'outer, ["outer(3)"])

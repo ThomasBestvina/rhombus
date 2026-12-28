@@ -1,0 +1,9 @@
+#lang rhombus/and_meta
+
+expr.macro 'inner ($n)':
+  '$n + $n'
+
+expr.macro 'outer ($n)':
+  'inner ($n) + inner($n)'
+
+def answer = outer (5)
