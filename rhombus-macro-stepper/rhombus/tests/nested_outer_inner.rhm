@@ -1,0 +1,9 @@
+#lang rhombus/and_meta
+
+import "inner.rhm" open
+
+expr.macro 'outer ($n)':
+  def (expanded, _) = expr_meta.parse_all('inner ($n)')
+  expanded
+
+def answer = outer (5)

@@ -77,6 +77,15 @@ module test:
 
   check actual ~is [[#'outer, []], [#'inner, []], [#'inner, []]]
 
+  runtime_path.def nointest: "tests/nested_outer_inner.rhm"
+
+  def nested:
+    for List (root in step_file(nointest)):
+      shape(root)
+
+  check nested ~is [[#'outer, [[#'inner, []]]]]
+    
+
 module test:
   def (enter, leave, get_roots) = make_collector()
 
