@@ -41,7 +41,7 @@
                      parse-transformer-definition-sequence-rhs))
 
 (define (trace-rhombus-macro-result who inputs thunk)
-  (define wrap-step (current_step_wrapper))
+  (define wrap-step (active-step-wrapper))
   (define trace-setting (getenv "RHOMBUS_TRACE_MACROS"))
   (define trace-names (and trace-setting (regexp-split #rx"[, ]+" trace-setting)))
   (define trace-enabled?

@@ -1,5 +1,5 @@
 #lang racket/base
-(provide current_step_receiver emit_step current_step_wrapper)
+(provide current_step_receiver emit_step current_step_wrapper active-step-wrapper)
 
 (define current_step_receiver (make-parameter #f))
 (define current_step_wrapper (make-parameter #f))
@@ -8,3 +8,7 @@
   (define receiver (current_step_receiver))
   (when receiver
     (receiver who inputs results)))
+
+(define (active-step-wrapper)
+  (or (current_step_wrapper)
+      (continuation-mark-set-first #f 'rhombus/macro-stepper:wrapper #f)))
