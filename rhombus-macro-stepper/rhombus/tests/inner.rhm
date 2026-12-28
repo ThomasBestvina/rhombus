@@ -1,0 +1,6 @@
+#lang rhombus/and_meta
+
+export inner
+
+expr.macro 'inner ($n)':
+  '$n + $n'

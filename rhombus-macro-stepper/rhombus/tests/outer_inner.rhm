@@ -1,7 +1,5 @@
 #lang rhombus/and_meta
-
-expr.macro 'inner ($n)':
-  '$n + $n'
+import "inner.rhm" open
 
 expr.macro 'outer ($n)':
   'inner ($n) + inner($n)'
