@@ -2,12 +2,41 @@
 
 import:
     lib("racket/base.rkt") as rkt
+    lib("racket/path.rkt") as rpath
     lib("rhombus/private/macro-stepper-hook.rkt") open
 
-export stepper_message make_collector Step
+export stepper_message make_collector Step step_file
 
 class Step(name, inputs, results, children)
 class Frame(name, inputs, children)
+
+fun expand_file(file, wrap):
+  def target = rkt.#{simplify-path}(rkt.#{path->complete-path}(file))
+
+  fun read_module(in_port):
+    rkt.#{port-count-lines!}(in_port)
+    rkt.#{read-syntax}(target, in_port)
+
+  parameterize { rkt.#{current-namespace}: rkt.#{make-base-namespace}(),
+                 rkt.#{read-accept-reader}: #true,
+                 rkt.#{current-load-relative-directory}: rpath.#{path-only}(target), rkt.#{current-module-declare-name}:
+                                                                                                                                                       rkt.#{make-resolved-module-path}(target)}:
+    def stx = rkt.#{call-with-input-file}(target, read_module)
+    Continuation.with_mark #'#{rhombus/macro-stepper:wrapper} = wrap:
+      rkt.expand(stx)
+
+
+fun step_file(file):
+  def (enter, leave, get_roots) = make_collector()
+
+  fun record_expansion(who, inputs, thunk):
+    enter(rkt.#{syntax-e}(who), inputs)
+    def results = rkt.#{call-with-values}(thunk, rkt.list)
+    leave(results)
+    rkt.apply(rkt.values, results)
+
+  expand_file(file, record_expansion)
+  get_roots()
 
 fun make_collector():
   def mutable open_frames = []

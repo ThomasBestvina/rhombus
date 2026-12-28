@@ -8,5 +8,3 @@
   (define receiver (current_step_receiver))
   (when receiver
     (receiver who inputs results)))
-
-
