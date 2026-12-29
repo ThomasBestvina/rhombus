@@ -4,7 +4,7 @@ import:
   lib("racket/base.rkt") as rkt
   lib("shrubbery/write.rkt") as shrubbery
 
-export print_step
+export print_step as_shrubbery
 
 fun trace_result_to_shrubbery(value):
   def datum:

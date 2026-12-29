@@ -4,8 +4,9 @@ import:
     lib("racket/base.rkt") as rkt
     lib("racket/path.rkt") as rpath
     lib("rhombus/private/macro-stepper-hook.rkt") open
+    "print_step.rhm".as_shrubbery
 
-export stepper_message make_collector Step step_file
+export stepper_message make_collector Step step_file print_steps
 
 class Step(name, inputs, results, children)
 class Frame(name, inputs, children)
@@ -109,13 +110,27 @@ module test:
 fun stepper_message():
   "make sure stepper is loaded"
 
-fun print_step(who, before, after): 
-  println(before ++ " -> " ++ after)
+fun print_steps(roots):
+  fun visit(step, depth):
+    def indent = String.make(2 * depth, Char" ") // indent by how deep in the tree we are
+    println(indent ++ rkt.format("[Rhombus macro: ~a]", step.name))
 
-parameterize { current_step_receiver: print_step }:
-  emit_step("somefun","somefun(3)", "3 + 3")
+    fun show(label, forms):
+      println(indent ++ "  " ++ label)
+      for (form in forms):
+        def text = as_shrubbery(form)
+        if text == ""
+        | #void
+        | for (line in String.split(text, "\n")):
+            println(indent ++ "    " ++ line)
+    show("before", step.inputs)
+    show("after", step.results)
 
-emit_step("somefun","somefun(4)", "4 + 4")
+    for (child in step.children):
+      visit(child, depth + 1)
+
+  for(root in roots):
+    visit(root, 0)
 
 module test:
   def mutable seen = []
