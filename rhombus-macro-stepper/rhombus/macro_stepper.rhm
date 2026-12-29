@@ -145,3 +145,9 @@ module test:
   emit_step("somefun", ["somefun(4)"], ["4 + 4"])
 
   check seen ~is [["somefun", ["somefun(3)"], ["3 + 3"]]]
+
+module main:
+  def args = rkt.#{current-command-line-arguments}()
+  if rkt.#{vector-length}(args) == 1
+  | print_steps(step_file(rkt.#{vector-ref}(args, 0)))
+  | error("usage: racket macro_stepper.rhm <file.rhm>")
